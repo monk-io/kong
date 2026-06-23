@@ -1,0 +1,5 @@
+LOAD kong.yaml
+LOAD kong-example.yaml
+LOAD kong-stack.yaml
+
+ENTRY kong/stack-local

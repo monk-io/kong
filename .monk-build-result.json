@@ -1,0 +1,10 @@
+{
+  "outcome": "needs_help",
+  "templateType": "both",
+  "deployVerified": true,
+  "endpoint": "http://127.0.0.1:18101/status, http://127.0.0.1:18081/example, http://127.0.0.1:18100/status",
+  "httpStatus": 200,
+  "question": "Please approve the pending Monk cleanup/delete requests in the local dashboard so the verification workloads kong/example, kong/stack, and kong/stack-local can be purged.",
+  "blockingReason": "",
+  "summary": "Generated MANIFEST, kong.yaml base component, kong-example.yaml component example, and kong-stack.yaml standalone stack plus stack-local flavor. Monk analyze found the MANIFEST deployable; diagnostics have only advisory notes. Deployed and verified kong/example locally: gateway and upstream ran, http://127.0.0.1:18101/status returned 200, and http://127.0.0.1:18081/example returned 200 with upstream JSON. Deployed and verified production-intended kong/stack locally by workload readiness/logs; no local ingress curl was attempted. Deployed and verified kong/stack-local locally: http://127.0.0.1:18100/status returned 200. Cleanup was attempted through monk.workload.delete for kong/example, kong/stack, and kong/stack-local, but all three Monk approval requests timed out without dashboard approval."
+}
