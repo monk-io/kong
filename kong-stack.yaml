@@ -1,0 +1,117 @@
+namespace: kong
+
+stack-gateway:
+  defines: runnable
+  inherits: kong/base
+  metadata:
+    name: Kong Standalone Gateway
+    description: |
+      Production-intended standalone Kong Gateway stack in DB-less mode. Only the proxy service
+      is intended for internet exposure, via ingress. Admin and status endpoints remain private.
+      Traditional persistent configuration can be added by inheriting this runnable and wiring a
+      PostgreSQL-compatible package such as postgresql/db or hosted Neon with secret-backed KONG_PG_* values.
+    tags: kong, api-gateway, ai-gateway, standalone, production
+    website: https://konghq.com/
+    source: https://github.com/Kong/kong
+    publisher: monk.io
+    icon: https://konghq.com/wp-content/themes/konghq/assets/img/gradient-logo.svg
+    private: false
+  services:
+    proxy:
+      container: gateway
+      port: <- $kong-proxy-port
+      protocol: tcp
+      publish: false
+      description: Kong proxy endpoint exposed by production ingress.
+      ingress-routes:
+        proxy:
+          path-prefix: /
+    admin:
+      container: gateway
+      port: <- $kong-admin-port
+      protocol: tcp
+      publish: false
+      description: Private Kong Admin API service; do not expose without an authenticated control plane.
+    status:
+      container: gateway
+      port: <- $kong-status-port
+      protocol: tcp
+      publish: false
+      description: Private Kong status API service for monitoring.
+
+stack:
+  defines: group
+  metadata:
+    name: Kong Standalone Stack
+    description: |
+      Production-intended standalone Kong Gateway stack. It exposes only the proxy service through
+      ingress and keeps administrative endpoints private.
+    tags: kong, api-gateway, ai-gateway, standalone, production
+    website: https://konghq.com/
+    source: https://github.com/Kong/kong
+    publisher: monk.io
+    icon: https://konghq.com/wp-content/themes/konghq/assets/img/gradient-logo.svg
+    private: false
+  members:
+    - kong/stack-gateway
+
+stack-local-gateway:
+  defines: runnable
+  inherits: kong/base
+  metadata:
+    name: Kong Standalone Local Gateway
+    description: |
+      Local verification flavor for the standalone Kong Gateway stack. It publishes non-privileged
+      proxy and status host ports because local ingress is not available.
+    tags: kong, api-gateway, ai-gateway, standalone, local
+    website: https://konghq.com/
+    source: https://github.com/Kong/kong
+    publisher: monk.io
+    icon: https://konghq.com/wp-content/themes/konghq/assets/img/gradient-logo.svg
+    private: false
+  variables:
+    local-proxy-host-port:
+      type: int
+      value: 18080
+      description: Non-privileged host port published for local Kong proxy testing.
+    local-status-host-port:
+      type: int
+      value: 18100
+      description: Non-privileged host port published for local Kong status testing.
+  services:
+    proxy:
+      container: gateway
+      port: <- $kong-proxy-port
+      protocol: tcp
+      publish: true
+      host-port: <- $local-proxy-host-port
+      description: Published local Kong proxy endpoint.
+    admin:
+      container: gateway
+      port: <- $kong-admin-port
+      protocol: tcp
+      publish: false
+      description: Private Kong Admin API service for local stack verification.
+    status:
+      container: gateway
+      port: <- $kong-status-port
+      protocol: tcp
+      publish: true
+      host-port: <- $local-status-host-port
+      description: Published local Kong status endpoint used for external HTTP verification.
+
+stack-local:
+  defines: group
+  metadata:
+    name: Kong Standalone Local Stack
+    description: |
+      Local verification flavor for the standalone Kong stack. It avoids ingress and publishes
+      non-privileged host ports for external smoke tests from the developer machine.
+    tags: kong, api-gateway, ai-gateway, standalone, local
+    website: https://konghq.com/
+    source: https://github.com/Kong/kong
+    publisher: monk.io
+    icon: https://konghq.com/wp-content/themes/konghq/assets/img/gradient-logo.svg
+    private: false
+  members:
+    - kong/stack-local-gateway

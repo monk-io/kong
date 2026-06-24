@@ -1,0 +1,151 @@
+namespace: kong
+
+example-upstream:
+  defines: runnable
+  metadata:
+    name: Kong Component Example Upstream
+    description: |
+      Small private HTTP upstream used to demonstrate Kong as a reusable gateway component.
+      It is intentionally not published; Kong reaches it through a Monk connection.
+    tags: kong, example, upstream, local
+    website: https://konghq.com/
+    source: https://github.com/Kong/kong
+    publisher: monk.io
+    private: false
+  variables:
+    upstream-port:
+      type: int
+      env: UPSTREAM_PORT
+      value: 8080
+      description: HTTP port served by the private example upstream.
+  containers:
+    upstream:
+      image: python
+      image-tag: 3.13-alpine
+      restart: unless-stopped
+      bash: |
+        python - <<'PY'
+        import os
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+
+        port = int(os.environ.get("UPSTREAM_PORT", "8080"))
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("content-type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"service":"kong-example-upstream","status":"ok"}\n')
+
+            def log_message(self, fmt, *args):
+                return
+
+        HTTPServer(("0.0.0.0", port), Handler).serve_forever()
+        PY
+  services:
+    http:
+      container: upstream
+      port: <- $upstream-port
+      protocol: tcp
+      publish: false
+      description: Private HTTP endpoint consumed by the Kong component example.
+
+example-gateway:
+  defines: runnable
+  inherits: kong/base
+  metadata:
+    name: Kong Component Example Gateway
+    description: |
+      Component example that inherits Kong base and wires a concrete private upstream service.
+      The local proxy and status ports are published only for verification.
+    tags: kong, api-gateway, example, local
+    website: https://konghq.com/
+    source: https://github.com/Kong/kong
+    publisher: monk.io
+    icon: https://konghq.com/wp-content/themes/konghq/assets/img/gradient-logo.svg
+    private: false
+  variables:
+    upstream-url:
+      type: string
+      env: UPSTREAM_URL
+      value: <- "http://" connection-hostname("upstream") ":" connection-port("upstream") concat-all
+      description: Private upstream URL assembled from the Monk connection.
+    kong-declarative-config:
+      type: string
+      env: KONG_DECLARATIVE_CONFIG
+      value: /usr/local/kong/logs/kong.yml
+      description: Writable declarative configuration path used by the component example gateway.
+    example-proxy-host-port:
+      type: int
+      value: 18081
+      description: Non-privileged host port published for component example proxy verification.
+    example-status-host-port:
+      type: int
+      value: 18101
+      description: Non-privileged host port published for component example status verification.
+  containers:
+    gateway:
+      restart: unless-stopped
+      bash: |
+        mkdir -p /usr/local/kong/logs
+        cat > /usr/local/kong/logs/kong.yml <<EOF
+        _format_version: "3.0"
+        _transform: true
+        services:
+        - name: example-upstream
+          url: "${UPSTREAM_URL}"
+          routes:
+          - name: example-route
+            paths:
+            - /example
+        EOF
+        kong start
+        tail -F /usr/local/kong/logs/error.log
+  services:
+    proxy:
+      container: gateway
+      port: <- $kong-proxy-port
+      protocol: tcp
+      publish: true
+      host-port: <- $example-proxy-host-port
+      description: Published local Kong proxy endpoint for the component example.
+    admin:
+      container: gateway
+      port: <- $kong-admin-port
+      protocol: tcp
+      publish: false
+      description: Private Kong Admin API service for the component example.
+    status:
+      container: gateway
+      port: <- $kong-status-port
+      protocol: tcp
+      publish: true
+      host-port: <- $example-status-host-port
+      description: Published local Kong status endpoint for the component example.
+  connections:
+    upstream:
+      runnable: kong/example-upstream
+      service: http
+      description: Private HTTP upstream connected to Kong through service discovery.
+  depends:
+    wait-for:
+      runnables:
+        - kong/example-upstream
+      timeout: 120
+
+example:
+  defines: group
+  metadata:
+    name: Kong Component Example
+    description: |
+      Demonstrates the reusable Kong component by composing it with a private upstream service
+      and publishing local verification endpoints.
+    tags: kong, api-gateway, example, local
+    website: https://konghq.com/
+    source: https://github.com/Kong/kong
+    publisher: monk.io
+    icon: https://konghq.com/wp-content/themes/konghq/assets/img/gradient-logo.svg
+    private: false
+  members:
+    - kong/example-upstream
+    - kong/example-gateway

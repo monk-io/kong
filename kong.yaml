@@ -1,0 +1,125 @@
+namespace: kong
+
+base:
+  defines: runnable
+  metadata:
+    name: Kong Gateway
+    description: |
+      Reusable Kong Gateway component running in DB-less mode from the public kong Docker image.
+      The base does not include a concrete backing database. Inheriting templates that need
+      traditional persistent configuration can wire a PostgreSQL-compatible service such as the
+      self-hosted postgresql/db Monk package or a hosted Neon package, then override the KONG_DATABASE
+      and KONG_PG_* variables from connections and secrets.
+    tags: kong, api-gateway, ai-gateway, reverse-proxy, component
+    website: https://konghq.com/
+    source: https://github.com/Kong/kong
+    publisher: monk.io
+    icon: https://konghq.com/wp-content/themes/konghq/assets/img/gradient-logo.svg
+    private: false
+  variables:
+    kong-image-tag:
+      type: string
+      value: "3.9.3"
+      description: Public kong Docker image tag to run.
+    kong-database:
+      type: string
+      env: KONG_DATABASE
+      value: "off"
+      description: Kong database mode. The base uses DB-less mode; inheriting templates can set postgres when wiring a PostgreSQL package.
+    kong-declarative-config:
+      type: string
+      env: KONG_DECLARATIVE_CONFIG
+      value: /tmp/kong.yml
+      description: Path to the Kong declarative configuration file used in DB-less mode.
+    kong-proxy-listen:
+      type: string
+      env: KONG_PROXY_LISTEN
+      value: 0.0.0.0:8000
+      description: Kong proxy listener address inside the container.
+    kong-admin-listen:
+      type: string
+      env: KONG_ADMIN_LISTEN
+      value: 0.0.0.0:8001
+      description: Kong Admin API listener address inside the container. Keep private unless separately secured by an inheriting template.
+    kong-status-listen:
+      type: string
+      env: KONG_STATUS_LISTEN
+      value: 0.0.0.0:8100
+      description: Kong status listener address inside the container.
+    kong-proxy-port:
+      type: int
+      value: 8000
+      description: Internal Kong proxy TCP port.
+    kong-admin-port:
+      type: int
+      value: 8001
+      description: Internal Kong Admin API TCP port.
+    kong-status-port:
+      type: int
+      value: 8100
+      description: Internal Kong status TCP port.
+    kong-log-level:
+      type: string
+      env: KONG_LOG_LEVEL
+      value: notice
+      description: Kong runtime log level.
+    kong-nginx-worker-processes:
+      type: string
+      env: KONG_NGINX_WORKER_PROCESSES
+      value: "1"
+      description: Nginx worker process count for Kong.
+    kong-proxy-access-log:
+      type: string
+      env: KONG_PROXY_ACCESS_LOG
+      value: /dev/stdout
+      description: Kong proxy access log target.
+    kong-admin-access-log:
+      type: string
+      env: KONG_ADMIN_ACCESS_LOG
+      value: /dev/stdout
+      description: Kong Admin API access log target.
+    kong-proxy-error-log:
+      type: string
+      env: KONG_PROXY_ERROR_LOG
+      value: /dev/stderr
+      description: Kong proxy error log target.
+    kong-admin-error-log:
+      type: string
+      env: KONG_ADMIN_ERROR_LOG
+      value: /dev/stderr
+      description: Kong Admin API error log target.
+  containers:
+    gateway:
+      image: kong
+      image-tag: <- $kong-image-tag
+      restart: unless-stopped
+  files:
+    declarative-config:
+      container: gateway
+      path: /tmp/kong.yml
+      mode: 0644
+      raw: false
+      contents: |
+        _format_version: "3.0"
+        _transform: true
+        services: []
+        plugins: []
+  services:
+    proxy:
+      container: gateway
+      port: <- $kong-proxy-port
+      protocol: tcp
+      publish: false
+      description: Kong proxy service for gateway traffic.
+    admin:
+      container: gateway
+      port: <- $kong-admin-port
+      protocol: tcp
+      publish: false
+      description: Private Kong Admin API service for operational automation.
+    status:
+      container: gateway
+      port: <- $kong-status-port
+      protocol: tcp
+      publish: false
+      description: Private Kong status API service for readiness and monitoring.
